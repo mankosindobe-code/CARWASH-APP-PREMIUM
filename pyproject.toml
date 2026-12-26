@@ -1,0 +1,14 @@
+
+[project]
+name = "carwash-app-premium"
+version = "1.0.0"
+description = "Premium car wash management application"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "flet==1.1.4"
+]
+
+[tool.flet]
+org = "com.enkosi"
+product = "CARWASH APP PREMIUM"
+company = "Enkosi Software Developers"
