@@ -15,8 +15,6 @@ from dashboard import get_dashboard_data
 from receipts import generate_receipt
 from security import LoginProtection
 from notifications import show_notification
-from permissions import has_permission
-
 
 APP_NAME = "CARWASH APP PREMIUM"
 
@@ -171,7 +169,6 @@ def main(page: ft.Page):
         password = field("Password", True)
 
         def sign_in(e):
-
             if not email.value or not password.value:
                 notify("Enter your email and password.", "error")
                 return
@@ -319,7 +316,8 @@ def main(page: ft.Page):
 
     def sale_screen():
 
-        services = get_services()
+        # FIXED: database is now passed into get_services()
+        services = get_services(database)
 
         service_field = ft.Dropdown(
             label="Choose service",
@@ -335,6 +333,7 @@ def main(page: ft.Page):
         customer_field = field("Customer name (optional)")
         registration_field = field("Vehicle registration (optional)")
         paid_field = field("Amount paid")
+
         payment_field = ft.Dropdown(
             label="Payment method",
             options=[
@@ -346,7 +345,6 @@ def main(page: ft.Page):
         )
 
         def save_sale(e):
-
             if not service_field.value:
                 notify("Choose a service.", "error")
                 return
@@ -514,7 +512,8 @@ def main(page: ft.Page):
             button("ADD SERVICE", save_service),
         ]
 
-        for item in get_services():
+        # FIXED: database is now passed into get_services()
+        for item in get_services(database):
             controls.append(
                 ft.Container(
                     padding=12,
@@ -659,6 +658,8 @@ def main(page: ft.Page):
             ),
             button("BACK", lambda e: dashboard_screen()),
         ])
+
+    # LOG OUT
 
     def logout():
         nonlocal current_user
