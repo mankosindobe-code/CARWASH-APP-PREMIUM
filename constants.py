@@ -1,0 +1,35 @@
+
+APP_NAME = "CARWASH APP PREMIUM"
+
+DEVELOPER_NAME = "ENKOSI SOFTWARE DEVELOPERS"
+
+SLOGAN = "WASH. SHINE. REPEAT."
+
+# Premium charcoal and white theme
+
+CHARCOAL = "#202326"
+DARK = "#30363B"
+WHITE = "#FFFFFF"
+GREY = "#737B82"
+LIGHT_GREY = "#E8EAED"
+BACKGROUND = "#F4F6F7"
+
+# Status colours
+
+GREEN = "#16834A"
+RED = "#C62828"
+BLUE = "#247BA0"
+
+# Business defaults
+
+CURRENCY = "ZAR"
+CURRENCY_SYMBOL = "R"
+
+# Notifications
+
+NOTIFICATION_DURATION = 5000
+
+# User roles
+
+ROLE_BOSS = "boss"
+ROLE_STAFF = "staff"
