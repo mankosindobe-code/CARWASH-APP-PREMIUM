@@ -1,14 +1,12 @@
-
-import os
 from supabase import create_client, Client
-
+from supabase_config import SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY
 
 _supabase_client = None
 
 
 def get_supabase_config():
-    url = os.getenv("SUPABASE_URL", "").strip()
-    key = os.getenv("SUPABASE_PUBLISHABLE_KEY", "").strip()
+    url = SUPABASE_URL.strip()
+    key = SUPABASE_PUBLISHABLE_KEY.strip()
 
     if not url or not key:
         return None
@@ -16,9 +14,12 @@ def get_supabase_config():
     if not url.startswith("https://"):
         return None
 
+    if not key.startswith("sb_publishable_"):
+        return None
+
     return {
         "url": url,
-        "key": key
+        "key": key,
     }
 
 
@@ -36,12 +37,13 @@ def get_supabase_client() -> Client:
 
     if not config:
         raise RuntimeError(
-            "Supabase is not configured. Check application settings."
+            "Supabase configuration is missing. "
+            "Check supabase_config.py."
         )
 
     _supabase_client = create_client(
         config["url"],
-        config["key"]
+        config["key"],
     )
 
     return _supabase_client
