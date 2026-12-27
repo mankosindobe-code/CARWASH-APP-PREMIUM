@@ -1,75 +1,51 @@
 
 import flet as ft
 
-from database import Database
-from users import (
-    get_all_users,
-    create_first_boss,
-    create_staff_account,
-    login as authenticate,
+from cloud_auth import register_boss, login_user, logout_user
+from cloud_data import (
+    get_services,
+    add_service,
+    update_service,
+    deactivate_service,
+    get_customers,
+    add_customer,
+    create_cloud_sale,
+    get_sales,
+    get_my_sales,
 )
-from sales import create_sale
-from customers import add_customer, get_customers
-from services import add_service, get_services
-from dashboard import get_dashboard_data
-from receipts import generate_receipt
-from security import LoginProtection
-from notifications import show_notification
+
 
 APP_NAME = "CARWASH APP PREMIUM"
+SLOGAN = "WASH. SHINE. REPEAT."
 
-CHARCOAL = "#202326"
+BLACK = "#202326"
 DARK = "#30363B"
 WHITE = "#FFFFFF"
 GREY = "#737B82"
-BACKGROUND = "#F4F6F7"
+LIGHT_GREY = "#E8EAED"
+BG = "#F4F6F7"
 GREEN = "#16834A"
 RED = "#C62828"
 
 
 def main(page: ft.Page):
-
     page.title = APP_NAME
     page.theme_mode = ft.ThemeMode.LIGHT
-    page.bgcolor = BACKGROUND
-    page.padding = 15
-    page.scroll = ft.ScrollMode.AUTO
-
-    database = Database()
-    protection = LoginProtection()
+    page.bgcolor = BG
+    page.padding = 0
+    page.window_min_width = 320
 
     current_user = None
+    business_id = None
+    business_name = APP_NAME
 
-    # Add starter services on first launch.
-    if not database.get_services():
-        database.add_service("Small Car", 80)
-        database.add_service("Big Car / SUV", 150)
-        database.add_service("Taxi / Quantum", 200)
-
-    def notify(message, kind="info"):
-        show_notification(page, message, kind)
-
-    def heading(title, subtitle=""):
-        return ft.Column(
-            controls=[
-                ft.Text(
-                    title,
-                    size=25,
-                    weight=ft.FontWeight.BOLD,
-                    color=CHARCOAL,
-                ),
-                ft.Text(subtitle, size=13, color=GREY),
-            ],
-            spacing=4,
-        )
-
-    def button(label, action, color=CHARCOAL):
-        return ft.FilledButton(
-            content=ft.Text(label, color=WHITE),
-            bgcolor=color,
-            color=WHITE,
-            on_click=action,
-            height=48,
+    def notify(message, error=False):
+        page.show_dialog(
+            ft.SnackBar(
+                content=ft.Text(message, color=WHITE),
+                bgcolor=RED if error else GREEN,
+                duration=5000,
+            )
         )
 
     def field(label, password=False):
@@ -78,600 +54,645 @@ def main(page: ft.Page):
             password=password,
             can_reveal_password=password,
             border_radius=10,
-            border_color=GREY,
-            focused_border_color=CHARCOAL,
+            border_color=LIGHT_GREY,
+            focused_border_color=BLACK,
+            bgcolor=WHITE,
         )
 
-    def show_screen(controls):
+    def button(label, action, color=BLACK):
+        return ft.FilledButton(
+            text=label,
+            on_click=action,
+            style=ft.ButtonStyle(
+                bgcolor=color,
+                color=WHITE,
+                shape=ft.RoundedRectangleBorder(radius=10),
+                padding=15,
+            ),
+        )
+
+    def header(title, subtitle=""):
+        return ft.Container(
+            content=ft.Column(
+                [
+                    ft.Text(
+                        title,
+                        size=25,
+                        weight=ft.FontWeight.BOLD,
+                        color=WHITE,
+                    ),
+                    ft.Text(subtitle, size=12, color="#D9DDE0"),
+                ],
+                spacing=4,
+            ),
+            bgcolor=BLACK,
+            padding=20,
+            border_radius=ft.BorderRadius.only(
+                bottom_left=18,
+                bottom_right=18,
+            ),
+        )
+
+    def card(content):
+        return ft.Container(
+            content=content,
+            bgcolor=WHITE,
+            padding=16,
+            border_radius=14,
+            border=ft.Border.all(1, LIGHT_GREY),
+        )
+
+    def input_page(title, controls):
         page.clean()
         page.add(
-            ft.SafeArea(
-                content=ft.Column(
-                    controls=controls,
-                    spacing=14,
-                    scroll=ft.ScrollMode.AUTO,
-                ),
+            ft.Column(
+                [
+                    header(title, SLOGAN),
+                    ft.Container(
+                        content=ft.Column(
+                            controls,
+                            spacing=14,
+                            scroll=ft.ScrollMode.AUTO,
+                        ),
+                        padding=18,
+                        expand=True,
+                    ),
+                ],
+                spacing=0,
                 expand=True,
             )
         )
+        page.update()
 
-    def brand_header():
-        return ft.Column(
-            controls=[
-                ft.Text(
-                    "CARWASH",
-                    size=32,
-                    weight=ft.FontWeight.BOLD,
-                    color=CHARCOAL,
-                ),
-                ft.Text(
-                    "APP PREMIUM",
-                    size=17,
-                    weight=ft.FontWeight.BOLD,
-                    color=GREY,
-                ),
-                ft.Text(
-                    "WASH. SHINE. REPEAT.",
-                    size=11,
-                    color=GREY,
-                ),
-            ],
-            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-            spacing=2,
-        )
-
-    # FIRST-TIME BOSS SETUP
-
-    def setup_screen():
-
-        email = field("Boss email address")
-        password = field("Create password", True)
-        confirm = field("Confirm password", True)
-
-        def create_boss(e):
-            if not email.value or not password.value:
-                notify("Complete all required fields.", "error")
-                return
-
-            if password.value != confirm.value:
-                notify("Passwords do not match.", "error")
-                return
-
-            try:
-                create_first_boss(
-                    database,
-                    email.value,
-                    password.value,
-                )
-                notify("Boss account created!", "success")
-                login_screen()
-
-            except Exception as error:
-                notify(str(error), "error")
-
-        show_screen([
-            brand_header(),
-            heading(
-                "CREATE BOSS ACCOUNT",
-                "Set up your business administrator account.",
-            ),
-            email,
-            password,
-            confirm,
-            button("CREATE ACCOUNT", create_boss),
-        ])
-
-    # LOGIN
-
-    def login_screen():
-
+    def show_login():
         email = field("Email address")
         password = field("Password", True)
 
-        def sign_in(e):
-            if not email.value or not password.value:
-                notify("Enter your email and password.", "error")
-                return
+        def do_login(e):
+            nonlocal current_user, business_id
 
-            if protection.is_locked(email.value):
-                notify("Too many attempts. Please wait.", "error")
-                return
+            try:
+                user = login_user(email.value or "", password.value or "")
+                current_user = user
+                business_id = user["business_id"]
 
-            user = authenticate(
-                database,
-                email.value,
-                password.value,
-            )
+                notify("Welcome back!")
+                show_dashboard()
 
-            if not user:
-                protection.record_failed_attempt(email.value)
-                notify("Incorrect email or password.", "error")
-                return
+            except Exception as ex:
+                notify(str(ex), True)
 
-            protection.record_successful_login(email.value)
+        def open_setup(e):
+            show_first_boss_setup()
 
-            nonlocal current_user
-            current_user = user
-
-            notify("Welcome back!", "success")
-            dashboard_screen()
-
-        show_screen([
-            ft.Container(height=30),
-            brand_header(),
-            ft.Container(height=20),
-            heading(
-                "WELCOME BACK",
-                "Sign in to your business account.",
-            ),
-            email,
-            password,
-            button("SIGN IN", sign_in),
-            ft.Text(
-                "Secure business access",
-                size=12,
-                color=GREY,
-                text_align=ft.TextAlign.CENTER,
-            ),
-            ft.Text(
-                "ENKOSI SOFTWARE DEVELOPERS",
-                size=10,
-                color=GREY,
-                text_align=ft.TextAlign.CENTER,
-            ),
-        ])
-
-    # DASHBOARD
-
-    def dashboard_screen():
-
-        if not current_user:
-            login_screen()
-            return
-
-        data = get_dashboard_data(database, current_user)
-
-        role = current_user["role"].upper()
-
-        def stat_card(label, value):
-            return ft.Container(
-                padding=18,
-                bgcolor=WHITE,
-                border_radius=14,
-                content=ft.Column(
-                    controls=[
-                        ft.Text(label, size=12, color=GREY),
-                        ft.Text(
-                            value,
-                            size=24,
-                            weight=ft.FontWeight.BOLD,
-                            color=CHARCOAL,
-                        ),
-                    ],
-                    spacing=6,
+        input_page(
+            "Welcome",
+            [
+                ft.Container(height=15),
+                ft.Text(
+                    APP_NAME,
+                    size=27,
+                    weight=ft.FontWeight.BOLD,
+                    color=BLACK,
                 ),
-                expand=True,
-            )
-
-        controls = [
-            ft.Row(
-                controls=[
-                    ft.Column(
-                        controls=[
-                            ft.Text(
-                                "CARWASH PREMIUM",
-                                size=19,
-                                weight=ft.FontWeight.BOLD,
-                                color=CHARCOAL,
-                            ),
-                            ft.Text(
-                                f"Welcome, {current_user['email']}",
-                                size=12,
-                                color=GREY,
-                            ),
-                        ],
-                        expand=True,
-                    ),
-                    ft.Text(
-                        role,
-                        color=GREEN,
-                        weight=ft.FontWeight.BOLD,
-                    ),
-                ],
-                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-            ),
-            ft.Divider(),
-            heading("TODAY'S OVERVIEW", data["date"]),
-            ft.Row(
-                controls=[
-                    stat_card(
-                        "TODAY'S REVENUE",
-                        f"R{data['revenue']:.2f}",
-                    ),
-                    stat_card(
-                        "CARS WASHED",
-                        str(data["cars_washed"]),
-                    ),
-                ],
-            ),
-            button("NEW SALE", lambda e: sale_screen()),
-            button("CUSTOMERS", lambda e: customer_screen()),
-            button("SALES HISTORY", lambda e: history_screen()),
-        ]
-
-        if current_user["role"] == "boss":
-            controls.extend([
-                button("MANAGE SERVICES", lambda e: services_screen()),
-                button("MANAGE STAFF", lambda e: staff_screen()),
-                button("BUSINESS REPORTS", lambda e: report_screen()),
-            ])
-
-        controls.append(
-            button("LOG OUT", lambda e: logout(), RED)
-        )
-
-        show_screen(controls)
-
-    # NEW SALE
-
-    def sale_screen():
-
-        # FIXED: database is now passed into get_services()
-        services = get_services(database)
-
-        service_field = ft.Dropdown(
-            label="Choose service",
-            options=[
-                ft.dropdown.Option(
-                    key=str(item["id"]),
-                    text=f"{item['name']} - R{item['price']:.2f}",
-                )
-                for item in services
+                ft.Text(SLOGAN, color=GREY),
+                ft.Container(height=15),
+                email,
+                password,
+                button("SIGN IN", do_login),
+                ft.Divider(),
+                ft.Text(
+                    "Creating your business for the first time?",
+                    color=GREY,
+                ),
+                button("CREATE FIRST BOSS ACCOUNT", open_setup, DARK),
             ],
         )
 
-        customer_field = field("Customer name (optional)")
-        registration_field = field("Vehicle registration (optional)")
-        paid_field = field("Amount paid")
+    def show_first_boss_setup():
+        email = field("Boss email address")
+        password = field("Password (minimum 8 characters)", True)
+        business = field("Business name")
 
-        payment_field = ft.Dropdown(
+        def create_account(e):
+            try:
+                result = register_boss(
+                    email.value or "",
+                    password.value or "",
+                    business.value or "",
+                )
+
+                notify("Boss account and business created successfully.")
+
+                nonlocal current_user, business_id, business_name
+                current_user = {
+                    "user_id": result["user_id"],
+                    "email": result["email"],
+                    "role": "boss",
+                    "business_id": result["business_id"],
+                }
+                business_id = result["business_id"]
+                business_name = business.value.strip()
+                show_dashboard()
+
+            except Exception as ex:
+                notify(str(ex), True)
+
+        input_page(
+            "First-time setup",
+            [
+                ft.Text(
+                    "Create the first boss account for your business.",
+                    color=GREY,
+                ),
+                email,
+                password,
+                business,
+                button("CREATE BUSINESS", create_account),
+                button("BACK TO LOGIN", lambda e: show_login(), DARK),
+            ],
+        )
+
+    def require_boss():
+        if not current_user or current_user.get("role") != "boss":
+            notify("Boss permission required.", True)
+            return False
+        return True
+
+    def show_dashboard():
+        if not current_user:
+            show_login()
+            return
+
+        role = current_user["role"]
+        boss = role == "boss"
+
+        menu = [
+            button("HOME", lambda e: show_dashboard()),
+            button("NEW SALE", lambda e: show_new_sale()),
+            button("CUSTOMERS", lambda e: show_customers()),
+            button("SALES HISTORY", lambda e: show_history()),
+        ]
+
+        if boss:
+            menu.extend([
+                button("MANAGE SERVICES", lambda e: show_services()),
+                button("BUSINESS REPORTS", lambda e: show_reports()),
+            ])
+
+        menu.append(
+            button("LOG OUT", lambda e: do_logout(), RED)
+        )
+
+        page.clean()
+        page.add(
+            ft.Column(
+                [
+                    header(
+                        APP_NAME,
+                        f"{business_name} • {role.upper()} PORTAL",
+                    ),
+                    ft.Container(
+                        content=ft.Column(
+                            [
+                                card(
+                                    ft.Column(
+                                        [
+                                            ft.Text(
+                                                "Welcome",
+                                                size=13,
+                                                color=GREY,
+                                            ),
+                                            ft.Text(
+                                                current_user["email"],
+                                                size=18,
+                                                weight=ft.FontWeight.BOLD,
+                                                color=BLACK,
+                                            ),
+                                            ft.Text(
+                                                "Boss dashboard"
+                                                if boss
+                                                else "Staff dashboard",
+                                                color=GREEN,
+                                            ),
+                                        ],
+                                        spacing=6,
+                                    )
+                                ),
+                                ft.Text(
+                                    "BUSINESS MENU",
+                                    weight=ft.FontWeight.BOLD,
+                                    color=GREY,
+                                ),
+                                *menu,
+                            ],
+                            spacing=12,
+                            scroll=ft.ScrollMode.AUTO,
+                        ),
+                        padding=18,
+                        expand=True,
+                    ),
+                ],
+                spacing=0,
+                expand=True,
+            )
+        )
+        page.update()
+
+    def show_new_sale():
+        try:
+            services = get_services(business_id)
+            customers = get_customers(business_id)
+        except Exception as ex:
+            notify(str(ex), True)
+            return
+
+        if not services:
+            notify("No active services are available.", True)
+            return
+
+        service_dropdown = ft.Dropdown(
+            label="Choose service",
+            options=[
+                ft.dropdown.Option(
+                    key=str(s["id"]),
+                    text=f'{s["name"]} - R{s["price"]}',
+                )
+                for s in services
+            ],
+            border_radius=10,
+        )
+
+        customer_dropdown = ft.Dropdown(
+            label="Customer (optional)",
+            options=[
+                ft.dropdown.Option(
+                    key=str(c["id"]),
+                    text=c["name"],
+                )
+                for c in customers
+            ],
+            border_radius=10,
+        )
+
+        paid = field("Amount received (R)")
+        payment = ft.Dropdown(
             label="Payment method",
+            value="Cash",
             options=[
                 ft.dropdown.Option("Cash"),
                 ft.dropdown.Option("Card"),
                 ft.dropdown.Option("EFT"),
             ],
-            value="Cash",
+            border_radius=10,
         )
 
         def save_sale(e):
-            if not service_field.value:
-                notify("Choose a service.", "error")
-                return
-
-            if not paid_field.value:
-                notify("Enter the amount paid.", "error")
-                return
-
-            selected = next(
-                (
-                    item for item in services
-                    if str(item["id"]) == service_field.value
-                ),
-                None,
-            )
-
-            if not selected:
-                notify("Service not found.", "error")
-                return
-
             try:
-                customer_id = None
+                if not service_dropdown.value:
+                    raise ValueError("Please choose a service.")
 
-                if customer_field.value.strip():
-                    customer_id = database.add_customer(
-                        customer_field.value.strip(),
-                        registration=registration_field.value or "",
+                if not paid.value:
+                    raise ValueError("Enter the amount received.")
+
+                amount_paid = float(paid.value)
+
+                selected_service = next(
+                    s for s in services
+                    if str(s["id"]) == service_dropdown.value
+                )
+
+                if amount_paid < float(selected_service["price"]):
+                    raise ValueError("Payment is less than the service price.")
+
+                customer_id = customer_dropdown.value or None
+
+                sale_id = create_cloud_sale(
+                    business_id=business_id,
+                    service_id=service_dropdown.value,
+                    amount_paid=amount_paid,
+                    customer_id=customer_id,
+                    payment_method=payment.value or "Cash",
+                )
+
+                change = amount_paid - float(selected_service["price"])
+
+                receipt = (
+                    f"{business_name}\n"
+                    f"{SLOGAN}\n"
+                    f"------------------------------\n"
+                    f"Receipt: {sale_id}\n"
+                    f"Service: {selected_service['name']}\n"
+                    f"Price: R{float(selected_service['price']):.2f}\n"
+                    f"Paid: R{amount_paid:.2f}\n"
+                    f"Change: R{change:.2f}\n"
+                    f"Payment: {payment.value}\n"
+                    f"Staff: {current_user['email']}\n"
+                    f"------------------------------\n"
+                    f"Thank you for visiting!"
+                )
+
+                page.show_dialog(
+                    ft.AlertDialog(
+                        title=ft.Text("Sale completed"),
+                        content=ft.Text(receipt),
+                        actions=[
+                            ft.TextButton(
+                                "DONE",
+                                on_click=lambda ev: (
+                                    page.pop_dialog(),
+                                    show_dashboard(),
+                                ),
+                            )
+                        ],
                     )
-
-                result = create_sale(
-                    database,
-                    current_user,
-                    selected["name"],
-                    selected["price"],
-                    paid_field.value,
-                    customer_id,
-                    payment_field.value,
                 )
+                page.update()
 
-                result["service_name"] = selected["name"]
+            except Exception as ex:
+                notify(str(ex), True)
 
-                receipt = generate_receipt(result)
+        input_page(
+            "New sale",
+            [
+                service_dropdown,
+                customer_dropdown,
+                paid,
+                payment,
+                button("COMPLETE SALE", save_sale, GREEN),
+                button("BACK", lambda e: show_dashboard(), DARK),
+            ],
+        )
 
-                show_screen([
-                    heading("SALE COMPLETED", "Payment recorded successfully."),
-                    ft.Container(
-                        padding=15,
-                        bgcolor=WHITE,
-                        border_radius=12,
-                        content=ft.Text(
-                            receipt,
-                            selectable=True,
-                            font_family="monospace",
-                        ),
-                    ),
-                    button("BACK TO DASHBOARD", lambda e: dashboard_screen()),
-                ])
-
-                notify(
-                    f"Sale saved. Change: R{result['change']:.2f}",
-                    "success",
-                )
-
-            except Exception as error:
-                notify(str(error), "error")
-
-        show_screen([
-            heading("NEW SALE", "Record a car-wash payment."),
-            service_field,
-            customer_field,
-            registration_field,
-            paid_field,
-            payment_field,
-            button("SAVE SALE", save_sale),
-            button("BACK", lambda e: dashboard_screen()),
-        ])
-
-    # CUSTOMERS
-
-    def customer_screen():
+    def show_customers():
+        try:
+            customers = get_customers(business_id)
+        except Exception as ex:
+            notify(str(ex), True)
+            return
 
         name = field("Customer name")
-        phone = field("Customer phone (optional)")
+        phone = field("Phone number (optional)")
         registration = field("Vehicle registration")
         vehicle = field("Vehicle make / model")
+
+        customer_list = []
+
+        for customer in customers:
+            customer_list.append(
+                card(
+                    ft.Column(
+                        [
+                            ft.Text(
+                                customer["name"],
+                                weight=ft.FontWeight.BOLD,
+                                color=BLACK,
+                            ),
+                            ft.Text(
+                                f"Registration: {customer.get('registration') or '-'}",
+                                color=GREY,
+                            ),
+                            ft.Text(
+                                f"Vehicle: {customer.get('vehicle') or '-'}",
+                                color=GREY,
+                            ),
+                        ],
+                        spacing=4,
+                    )
+                )
+            )
 
         def save_customer(e):
             try:
                 add_customer(
-                    database,
-                    current_user,
-                    name.value,
+                    business_id,
+                    name.value or "",
                     phone.value or "",
                     registration.value or "",
                     vehicle.value or "",
                 )
+                notify("Customer registered successfully.")
+                show_customers()
+            except Exception as ex:
+                notify(str(ex), True)
 
-                notify("Customer saved!", "success")
-                customer_screen()
-
-            except Exception as error:
-                notify(str(error), "error")
-
-        controls = [
-            heading("CUSTOMERS", "Register a customer."),
-            name,
-            phone,
-            registration,
-            vehicle,
-            button("SAVE CUSTOMER", save_customer),
-        ]
-
-        for customer in get_customers(database, current_user):
-            controls.append(
-                ft.Container(
-                    padding=12,
-                    bgcolor=WHITE,
-                    border_radius=10,
-                    content=ft.Column([
-                        ft.Text(
-                            customer["name"],
-                            weight=ft.FontWeight.BOLD,
-                        ),
-                        ft.Text(
-                            customer.get("registration") or "No registration",
-                            size=12,
-                            color=GREY,
-                        ),
-                    ]),
-                )
-            )
-
-        controls.append(
-            button("BACK", lambda e: dashboard_screen())
+        input_page(
+            "Customers",
+            [
+                ft.Text("REGISTER CUSTOMER", weight=ft.FontWeight.BOLD),
+                name,
+                phone,
+                registration,
+                vehicle,
+                button("SAVE CUSTOMER", save_customer, GREEN),
+                ft.Divider(),
+                ft.Text("CUSTOMER RECORDS", weight=ft.FontWeight.BOLD),
+                *customer_list,
+                button("BACK", lambda e: show_dashboard(), DARK),
+            ],
         )
 
-        show_screen(controls)
+    def show_services():
+        if not require_boss():
+            return
 
-    # SERVICES
-
-    def services_screen():
+        try:
+            services = get_services(business_id)
+        except Exception as ex:
+            notify(str(ex), True)
+            return
 
         name = field("Service name")
-        price = field("Service price")
+        price = field("Price (R)")
+
+        service_cards = []
+
+        for service in services:
+            service_id = service["id"]
+            service_name = field("Service name")
+            service_name.value = service["name"]
+            service_price = field("Price (R)")
+            service_price.value = str(service["price"])
+
+            def save_edit(e, sid=service_id, n=service_name, p=service_price):
+                try:
+                    update_service(
+                        sid,
+                        business_id,
+                        n.value or "",
+                        float(p.value),
+                    )
+                    notify("Service updated.")
+                    show_services()
+                except Exception as ex:
+                    notify(str(ex), True)
+
+            def deactivate(e, sid=service_id):
+                try:
+                    deactivate_service(sid, business_id)
+                    notify("Service deactivated.")
+                    show_services()
+                except Exception as ex:
+                    notify(str(ex), True)
+
+            service_cards.append(
+                card(
+                    ft.Column(
+                        [
+                            service_name,
+                            service_price,
+                            button("SAVE CHANGES", save_edit, GREEN),
+                            button("DEACTIVATE SERVICE", deactivate, RED),
+                        ],
+                        spacing=8,
+                    )
+                )
+            )
 
         def save_service(e):
             try:
                 add_service(
-                    database,
-                    current_user,
-                    name.value,
-                    price.value,
+                    business_id,
+                    name.value or "",
+                    float(price.value),
                 )
+                notify("Service added.")
+                show_services()
+            except Exception as ex:
+                notify(str(ex), True)
 
-                notify("Service added!", "success")
-                services_screen()
-
-            except Exception as error:
-                notify(str(error), "error")
-
-        controls = [
-            heading("SERVICES", "Manage business prices."),
-            name,
-            price,
-            button("ADD SERVICE", save_service),
-        ]
-
-        # FIXED: database is now passed into get_services()
-        for item in get_services(database):
-            controls.append(
-                ft.Container(
-                    padding=12,
-                    bgcolor=WHITE,
-                    border_radius=10,
-                    content=ft.Text(
-                        f"{item['name']}  -  R{item['price']:.2f}"
-                    ),
-                )
-            )
-
-        controls.append(
-            button("BACK", lambda e: dashboard_screen())
+        input_page(
+            "Manage services",
+            [
+                ft.Text("ADD NEW SERVICE", weight=ft.FontWeight.BOLD),
+                name,
+                price,
+                button("ADD SERVICE", save_service, GREEN),
+                ft.Divider(),
+                ft.Text("EXISTING SERVICES", weight=ft.FontWeight.BOLD),
+                *service_cards,
+                button("BACK", lambda e: show_dashboard(), DARK),
+            ],
         )
 
-        show_screen(controls)
+    def show_history():
+        try:
+            if current_user["role"] == "boss":
+                sales = get_sales(business_id)
+            else:
+                sales = get_my_sales(
+                    business_id,
+                    current_user["user_id"],
+                )
+        except Exception as ex:
+            notify(str(ex), True)
+            return
 
-    # SALES HISTORY
-
-    def history_screen():
-
-        sales = database.get_sales(
-            None if current_user["role"] == "boss"
-            else current_user["email"]
-        )
-
-        controls = [
-            heading("SALES HISTORY", "Recorded car-wash transactions."),
-        ]
+        rows = []
 
         for sale in sales:
-            controls.append(
-                ft.Container(
-                    padding=14,
-                    bgcolor=WHITE,
-                    border_radius=10,
-                    content=ft.Column([
+            rows.append(
+                card(
+                    ft.Column(
+                        [
+                            ft.Text(
+                                sale["service_name"],
+                                weight=ft.FontWeight.BOLD,
+                                color=BLACK,
+                            ),
+                            ft.Text(
+                                f"Amount: R{float(sale['amount']):.2f}",
+                                color=GREY,
+                            ),
+                            ft.Text(
+                                f"Payment: {sale['payment_method']}",
+                                color=GREY,
+                            ),
+                            ft.Text(
+                                f"Date: {sale['created_at']}",
+                                color=GREY,
+                            ),
+                        ],
+                        spacing=4,
+                    )
+                )
+            )
+
+        input_page(
+            "Sales history",
+            [
+                ft.Text(
+                    "All business sales"
+                    if current_user["role"] == "boss"
+                    else "Your sales",
+                    color=GREY,
+                ),
+                *rows,
+                button("BACK", lambda e: show_dashboard(), DARK),
+            ],
+        )
+
+    def show_reports():
+        if not require_boss():
+            return
+
+        try:
+            sales = get_sales(business_id)
+
+            total_revenue = sum(
+                float(sale["amount"]) for sale in sales
+            )
+            total_cars = len(sales)
+
+            report = card(
+                ft.Column(
+                    [
                         ft.Text(
-                            sale["service_name"],
+                            "BUSINESS OVERVIEW",
                             weight=ft.FontWeight.BOLD,
+                            color=BLACK,
                         ),
                         ft.Text(
-                            f"Amount: R{sale['amount']:.2f}",
+                            f"Total revenue: R{total_revenue:.2f}",
+                            size=20,
+                            weight=ft.FontWeight.BOLD,
+                            color=GREEN,
                         ),
                         ft.Text(
-                            f"Staff: {sale['staff_email']}",
-                            size=12,
-                            color=GREY,
+                            f"Total cars washed: {total_cars}",
+                            size=16,
+                            color=BLACK,
                         ),
-                        ft.Text(
-                            sale["created_at"],
-                            size=11,
-                            color=GREY,
-                        ),
-                    ]),
+                    ],
+                    spacing=10,
                 )
             )
 
-        if not sales:
-            controls.append(ft.Text("No sales recorded yet."))
-
-        controls.append(
-            button("BACK", lambda e: dashboard_screen())
-        )
-
-        show_screen(controls)
-
-    # STAFF MANAGEMENT
-
-    def staff_screen():
-
-        email = field("Staff email")
-        password = field("Temporary password", True)
-
-        def save_staff(e):
-            try:
-                create_staff_account(
-                    database,
-                    current_user,
-                    email.value,
-                    password.value,
-                )
-
-                notify("Staff account created!", "success")
-                staff_screen()
-
-            except Exception as error:
-                notify(str(error), "error")
-
-        controls = [
-            heading("STAFF MANAGEMENT", "Create staff login accounts."),
-            email,
-            password,
-            button("CREATE STAFF ACCOUNT", save_staff),
-        ]
-
-        for user in get_all_users(database):
-            controls.append(
-                ft.Container(
-                    padding=12,
-                    bgcolor=WHITE,
-                    border_radius=10,
-                    content=ft.Text(
-                        f"{user['email']}  •  {user['role'].upper()}"
-                    ),
-                )
+            input_page(
+                "Business reports",
+                [
+                    report,
+                    button("BACK", lambda e: show_dashboard(), DARK),
+                ],
             )
 
-        controls.append(
-            button("BACK", lambda e: dashboard_screen())
-        )
+        except Exception as ex:
+            notify(str(ex), True)
 
-        show_screen(controls)
+    def do_logout():
+        nonlocal current_user, business_id
 
-    # REPORTS
+        try:
+            logout_user()
+        except Exception:
+            pass
 
-    def report_screen():
-
-        data = get_dashboard_data(database, current_user)
-
-        sales = database.get_sales()
-
-        revenue = sum(float(item["amount"]) for item in sales)
-
-        show_screen([
-            heading("BUSINESS REPORTS", "All recorded transactions."),
-            ft.Container(
-                padding=20,
-                bgcolor=WHITE,
-                border_radius=14,
-                content=ft.Column([
-                    ft.Text("TOTAL REVENUE", color=GREY),
-                    ft.Text(
-                        f"R{revenue:.2f}",
-                        size=27,
-                        weight=ft.FontWeight.BOLD,
-                    ),
-                    ft.Divider(),
-                    ft.Text(f"Total sales: {len(sales)}"),
-                    ft.Text(f"Today's sales: {data['sales_count']}"),
-                ]),
-            ),
-            button("BACK", lambda e: dashboard_screen()),
-        ])
-
-    # LOG OUT
-
-    def logout():
-        nonlocal current_user
         current_user = None
-        login_screen()
+        business_id = None
+        notify("You have been logged out.")
+        show_login()
 
-    # START APPLICATION
-
-    if not get_all_users(database):
-        setup_screen()
-    else:
-        login_screen()
+    show_login()
 
 
 if __name__ == "__main__":
