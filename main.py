@@ -59,9 +59,10 @@ def main(page: ft.Page):
             bgcolor=WHITE,
         )
 
+    # FIXED: Flet uses content, not text.
     def button(label, action, color=BLACK):
         return ft.FilledButton(
-            text=label,
+            content=ft.Text(label, color=WHITE),
             on_click=action,
             style=ft.ButtonStyle(
                 bgcolor=color,
@@ -132,7 +133,10 @@ def main(page: ft.Page):
             nonlocal current_user, business_id
 
             try:
-                user = login_user(email.value or "", password.value or "")
+                user = login_user(
+                    email.value or "",
+                    password.value or "",
+                )
                 current_user = user
                 business_id = user["business_id"]
 
@@ -165,7 +169,11 @@ def main(page: ft.Page):
                     "Creating your business for the first time?",
                     color=GREY,
                 ),
-                button("CREATE FIRST BOSS ACCOUNT", open_setup, DARK),
+                button(
+                    "CREATE FIRST BOSS ACCOUNT",
+                    open_setup,
+                    DARK,
+                ),
             ],
         )
 
@@ -175,6 +183,8 @@ def main(page: ft.Page):
         business = field("Business name")
 
         def create_account(e):
+            nonlocal current_user, business_id, business_name
+
             try:
                 result = register_boss(
                     email.value or "",
@@ -182,17 +192,17 @@ def main(page: ft.Page):
                     business.value or "",
                 )
 
-                notify("Boss account and business created successfully.")
-
-                nonlocal current_user, business_id, business_name
                 current_user = {
                     "user_id": result["user_id"],
                     "email": result["email"],
                     "role": "boss",
                     "business_id": result["business_id"],
                 }
+
                 business_id = result["business_id"]
                 business_name = business.value.strip()
+
+                notify("Boss account and business created successfully.")
                 show_dashboard()
 
             except Exception as ex:
@@ -209,7 +219,11 @@ def main(page: ft.Page):
                 password,
                 business,
                 button("CREATE BUSINESS", create_account),
-                button("BACK TO LOGIN", lambda e: show_login(), DARK),
+                button(
+                    "BACK TO LOGIN",
+                    lambda e: show_login(),
+                    DARK,
+                ),
             ],
         )
 
@@ -336,6 +350,7 @@ def main(page: ft.Page):
         )
 
         paid = field("Amount received (R)")
+
         payment = ft.Dropdown(
             label="Payment method",
             value="Cash",
@@ -362,8 +377,12 @@ def main(page: ft.Page):
                     if str(s["id"]) == service_dropdown.value
                 )
 
-                if amount_paid < float(selected_service["price"]):
-                    raise ValueError("Payment is less than the service price.")
+                price = float(selected_service["price"])
+
+                if amount_paid < price:
+                    raise ValueError(
+                        "Payment is less than the service price."
+                    )
 
                 customer_id = customer_dropdown.value or None
 
@@ -375,7 +394,7 @@ def main(page: ft.Page):
                     payment_method=payment.value or "Cash",
                 )
 
-                change = amount_paid - float(selected_service["price"])
+                change = amount_paid - price
 
                 receipt = (
                     f"{business_name}\n"
@@ -383,7 +402,7 @@ def main(page: ft.Page):
                     f"------------------------------\n"
                     f"Receipt: {sale_id}\n"
                     f"Service: {selected_service['name']}\n"
-                    f"Price: R{float(selected_service['price']):.2f}\n"
+                    f"Price: R{price:.2f}\n"
                     f"Paid: R{amount_paid:.2f}\n"
                     f"Change: R{change:.2f}\n"
                     f"Payment: {payment.value}\n"
@@ -392,17 +411,18 @@ def main(page: ft.Page):
                     f"Thank you for visiting!"
                 )
 
+                def close_receipt(ev):
+                    page.pop_dialog()
+                    show_dashboard()
+
                 page.show_dialog(
                     ft.AlertDialog(
                         title=ft.Text("Sale completed"),
                         content=ft.Text(receipt),
                         actions=[
                             ft.TextButton(
-                                "DONE",
-                                on_click=lambda ev: (
-                                    page.pop_dialog(),
-                                    show_dashboard(),
-                                ),
+                                content=ft.Text("DONE"),
+                                on_click=close_receipt,
                             )
                         ],
                     )
@@ -471,22 +491,30 @@ def main(page: ft.Page):
                     registration.value or "",
                     vehicle.value or "",
                 )
+
                 notify("Customer registered successfully.")
                 show_customers()
+
             except Exception as ex:
                 notify(str(ex), True)
 
         input_page(
             "Customers",
             [
-                ft.Text("REGISTER CUSTOMER", weight=ft.FontWeight.BOLD),
+                ft.Text(
+                    "REGISTER CUSTOMER",
+                    weight=ft.FontWeight.BOLD,
+                ),
                 name,
                 phone,
                 registration,
                 vehicle,
                 button("SAVE CUSTOMER", save_customer, GREEN),
                 ft.Divider(),
-                ft.Text("CUSTOMER RECORDS", weight=ft.FontWeight.BOLD),
+                ft.Text(
+                    "CUSTOMER RECORDS",
+                    weight=ft.FontWeight.BOLD,
+                ),
                 *customer_list,
                 button("BACK", lambda e: show_dashboard(), DARK),
             ],
@@ -509,12 +537,19 @@ def main(page: ft.Page):
 
         for service in services:
             service_id = service["id"]
+
             service_name = field("Service name")
             service_name.value = service["name"]
+
             service_price = field("Price (R)")
             service_price.value = str(service["price"])
 
-            def save_edit(e, sid=service_id, n=service_name, p=service_price):
+            def save_edit(
+                e,
+                sid=service_id,
+                n=service_name,
+                p=service_price,
+            ):
                 try:
                     update_service(
                         sid,
@@ -524,6 +559,7 @@ def main(page: ft.Page):
                     )
                     notify("Service updated.")
                     show_services()
+
                 except Exception as ex:
                     notify(str(ex), True)
 
@@ -532,6 +568,7 @@ def main(page: ft.Page):
                     deactivate_service(sid, business_id)
                     notify("Service deactivated.")
                     show_services()
+
                 except Exception as ex:
                     notify(str(ex), True)
 
@@ -541,8 +578,16 @@ def main(page: ft.Page):
                         [
                             service_name,
                             service_price,
-                            button("SAVE CHANGES", save_edit, GREEN),
-                            button("DEACTIVATE SERVICE", deactivate, RED),
+                            button(
+                                "SAVE CHANGES",
+                                save_edit,
+                                GREEN,
+                            ),
+                            button(
+                                "DEACTIVATE SERVICE",
+                                deactivate,
+                                RED,
+                            ),
                         ],
                         spacing=8,
                     )
@@ -556,20 +601,28 @@ def main(page: ft.Page):
                     name.value or "",
                     float(price.value),
                 )
+
                 notify("Service added.")
                 show_services()
+
             except Exception as ex:
                 notify(str(ex), True)
 
         input_page(
             "Manage services",
             [
-                ft.Text("ADD NEW SERVICE", weight=ft.FontWeight.BOLD),
+                ft.Text(
+                    "ADD NEW SERVICE",
+                    weight=ft.FontWeight.BOLD,
+                ),
                 name,
                 price,
                 button("ADD SERVICE", save_service, GREEN),
                 ft.Divider(),
-                ft.Text("EXISTING SERVICES", weight=ft.FontWeight.BOLD),
+                ft.Text(
+                    "EXISTING SERVICES",
+                    weight=ft.FontWeight.BOLD,
+                ),
                 *service_cards,
                 button("BACK", lambda e: show_dashboard(), DARK),
             ],
@@ -584,6 +637,7 @@ def main(page: ft.Page):
                     business_id,
                     current_user["user_id"],
                 )
+
         except Exception as ex:
             notify(str(ex), True)
             return
@@ -689,6 +743,7 @@ def main(page: ft.Page):
 
         current_user = None
         business_id = None
+
         notify("You have been logged out.")
         show_login()
 
