@@ -1,3 +1,6 @@
+
+import traceback
+
 from supabase import create_client, Client
 from supabase_config import SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY
 
@@ -17,10 +20,7 @@ def get_supabase_config():
     if not key.startswith("sb_publishable_"):
         return None
 
-    return {
-        "url": url,
-        "key": key,
-    }
+    return {"url": url, "key": key}
 
 
 def is_cloud_configured():
@@ -33,20 +33,24 @@ def get_supabase_client() -> Client:
     if _supabase_client is not None:
         return _supabase_client
 
-    config = get_supabase_config()
+    try:
+        config = get_supabase_config()
 
-    if not config:
-        raise RuntimeError(
-            "Supabase configuration is missing. "
-            "Check supabase_config.py."
+        if not config:
+            raise RuntimeError("Supabase configuration is missing.")
+
+        _supabase_client = create_client(
+            config["url"],
+            config["key"]
         )
 
-    _supabase_client = create_client(
-        config["url"],
-        config["key"],
-    )
+        return _supabase_client
 
-    return _supabase_client
+    except Exception:
+        details = traceback.format_exc()
+        raise RuntimeError(
+            "SUPABASE CLIENT INITIALIZATION TRACEBACK:\n" + details
+        )
 
 
 def reset_supabase_client():
